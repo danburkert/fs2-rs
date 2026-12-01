@@ -386,17 +386,12 @@ macro_rules! test_mod {
                 );
             }
 
-            /// Exercises the `Err` arm of the Unix `fallocate` call
-            /// by invoking `allocate` on a read-only file
-            /// descriptor, which returns `EBADF`. Without this test
-            /// the error conversion
-            /// (`std::io::Error::from_raw_os_error`) and the
-            /// `Err(...) => Err(...)` match arm are uncovered. Gated
-            /// to Unix: Windows has a separate `allocate` with its
-            /// own error path.
-            #[cfg(unix)]
+            /// Exercises the error path of `allocate` by invoking it on a
+            /// read-only file: `fallocate` fails with `EBADF` on Unix and
+            /// setting `FileAllocationInfo` fails with
+            /// `ERROR_ACCESS_DENIED` on Windows.
             #[$annotation]
-            async fn allocate_forwards_fallocate_error() {
+            async fn allocate_forwards_os_error() {
                 let tempdir = tempfile::TempDir::with_prefix("fs4").unwrap();
                 let path = tempdir.path().join("fs4");
                 // Create then close the file.
@@ -409,9 +404,7 @@ macro_rules! test_mod {
                         .await
                         .unwrap(),
                 );
-                // Re-open read-only. `fallocate` requires a writable
-                // fd; the syscall fails with EBADF and the error is
-                // propagated through the match arm.
+                // Re-open read-only, allocation requires write access
                 let file = fs::OpenOptions::new()
                     .read(true)
                     .open(&path)
@@ -420,7 +413,7 @@ macro_rules! test_mod {
                 let err = file.allocate(4096).await.unwrap_err();
                 assert!(
                     err.raw_os_error().is_some(),
-                    "expected a raw OS error from fallocate, got {err:?}",
+                    "expected a raw OS error, got {err:?}",
                 );
             }
 
