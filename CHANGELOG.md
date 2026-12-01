@@ -1,5 +1,15 @@
 # Releases
 
+## Unreleased
+
+### Fixes
+
+- `allocate` extends the file to `len` again when the existing allocation
+  already covers `len` but the file is shorter, e.g. after truncation. Since
+  1.0.0 it returned early without changing the size on both Unix and Windows.
+  On Windows both sizes now come from a single `FileStandardInfo` query
+  instead of `metadata()`, which was observed to report a stale size (#13).
+
 ## 1.1.0
 
 ### Changes

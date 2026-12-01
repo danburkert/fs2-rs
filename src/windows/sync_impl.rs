@@ -1,6 +1,6 @@
 macro_rules! allocate_size {
   ($file:ty) => {
-    pub fn allocated_size(file: &$file) -> Result<u64> {
+    fn standard_info(file: &$file) -> Result<FILE_STANDARD_INFO> {
       unsafe {
         let mut info: FILE_STANDARD_INFO = mem::zeroed();
 
@@ -14,9 +14,13 @@ macro_rules! allocate_size {
         if ret == 0 {
           Err(Error::last_os_error())
         } else {
-          Ok(info.AllocationSize as u64)
+          Ok(info)
         }
       }
+    }
+
+    pub fn allocated_size(file: &$file) -> Result<u64> {
+      standard_info(file).map(|info| info.AllocationSize as u64)
     }
   };
 }
@@ -24,31 +28,28 @@ macro_rules! allocate_size {
 macro_rules! allocate {
   ($file:ty) => {
     pub fn allocate(file: &$file, len: u64) -> Result<()> {
-      // If the file already has `len` bytes of cluster-aligned
-      // allocation, do nothing. Calling `set_len` in this branch
-      // (to extend the EOF pointer to `len` when it lags behind
-      // the `AllocationSize`) has been observed to trigger
-      // Windows quirks on the subsequent buffered I/O path — see
-      // issue #13. Skipping it is safe: the physical disk space
-      // the caller asked for is already reserved, and
-      // subsequent writes will extend EOF naturally.
-      if allocated_size(file)? >= len {
-        return Ok(());
-      }
-      unsafe {
-        let mut info: FILE_ALLOCATION_INFO = mem::zeroed();
-        info.AllocationSize = len as i64;
-        let ret = SetFileInformationByHandle(
-          file.as_raw_handle() as HANDLE,
-          FileAllocationInfo,
-          &mut info as *mut _ as *mut _,
-          mem::size_of::<FILE_ALLOCATION_INFO>() as u32,
-        );
-        if ret == 0 {
-          return Err(Error::last_os_error());
+      // Both sizes come from a single query. `metadata()` was observed to
+      // report a stale, smaller size, which led to an unnecessary `set_len`
+      // call (#13).
+      let info = standard_info(file)?;
+      if (info.AllocationSize as u64) < len {
+        unsafe {
+          let mut allocation_info: FILE_ALLOCATION_INFO = mem::zeroed();
+          allocation_info.AllocationSize = len as i64;
+          let ret = SetFileInformationByHandle(
+            file.as_raw_handle() as HANDLE,
+            FileAllocationInfo,
+            &mut allocation_info as *mut _ as *mut _,
+            mem::size_of::<FILE_ALLOCATION_INFO>() as u32,
+          );
+          if ret == 0 {
+            return Err(Error::last_os_error());
+          }
         }
       }
-      if file.metadata()?.len() < len {
+      // Allocation may already cover `len` while the file is shorter, e.g.
+      // after truncation, so the size is checked separately.
+      if (info.EndOfFile as u64) < len {
         file.set_len(len)
       } else {
         Ok(())

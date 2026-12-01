@@ -228,15 +228,10 @@ macro_rules! test_mod {
                 assert_eq!(blksize + 1, file.metadata().unwrap().len());
             }
 
-            /// Regression for issue #13: on Windows, re-`allocate`-ing inside
-            /// an already-allocated cluster must not move the EOF pointer
-            /// (the old behaviour called `set_len`, which triggered Windows
-            /// buffered-I/O quirks). The trait doc explicitly carves this
-            /// behaviour out from the general "file size is at least `len`"
-            /// contract, so this test asserts the strict invariant on
-            /// Windows and a loose one on Unix.
+            /// Re-`allocate`-ing inside an already-allocated cluster must
+            /// still extend the file to `len`.
             #[test]
-            fn allocate_preserves_eof_within_cluster() {
+            fn allocate_extends_eof_within_cluster() {
                 let tempdir = tempfile::TempDir::with_prefix("fs4").unwrap();
                 let path = tempdir.path().join("fs4");
                 let file = fs::OpenOptions::new()
@@ -248,23 +243,14 @@ macro_rules! test_mod {
                 let blksize = allocation_granularity(&path).unwrap();
 
                 // Reserve cluster-aligned space but leave EOF below the
-                // cluster boundary — the precondition reported in #13.
+                // cluster boundary
                 FileExt::allocate(&file, 2 * blksize - 1).unwrap();
                 assert_eq!(2 * blksize - 1, file.metadata().unwrap().len());
 
-                // Request `allocate` up to the cluster boundary. Before
-                // the fix, Windows would `set_len(2*blksize)`; after, it
-                // short-circuits since `allocated_size >= len`.
+                // Allocated size already covers `len`, but the file is shorter
                 FileExt::allocate(&file, 2 * blksize).unwrap();
-
-                #[cfg(windows)]
-                assert_eq!(
-                    2 * blksize - 1,
-                    file.metadata().unwrap().len(),
-                    "Windows allocate must not extend EOF inside an already-allocated cluster (#13)",
-                );
-                #[cfg(unix)]
-                assert!(file.metadata().unwrap().len() >= 2 * blksize - 1);
+                assert_eq!(2 * blksize, FileExt::allocated_size(&file).unwrap());
+                assert_eq!(2 * blksize, file.metadata().unwrap().len());
             }
 
             /// Regression: `allocate` on a sparse file must reserve

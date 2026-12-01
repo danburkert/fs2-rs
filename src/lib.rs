@@ -284,11 +284,8 @@ pub trait FileExt: sealed::Sealed {
   /// file within the specified length are guaranteed not to fail because of
   /// lack of disk space.
   ///
-  /// On most platforms the file's logical size is also extended to `len`
-  /// bytes. On Windows, if the file's existing cluster-aligned allocation
-  /// already covers `len`, the logical size is left unchanged to work around
-  /// buffered-I/O quirks observed when the end-of-file pointer is moved
-  /// inside an already-allocated cluster.
+  /// The file's logical size is also extended to `len` bytes if it is
+  /// smaller.
   fn allocate(&self, len: u64) -> Result<()>;
 
   /// Acquires a shared lock on the file, blocking until the lock can be
@@ -401,11 +398,8 @@ pub trait AsyncFileExt: sealed::Sealed {
   /// file within the specified length are guaranteed not to fail because of
   /// lack of disk space.
   ///
-  /// On most platforms the file's logical size is also extended to `len`
-  /// bytes. On Windows, if the file's existing cluster-aligned allocation
-  /// already covers `len`, the logical size is left unchanged to work around
-  /// buffered-I/O quirks observed when the end-of-file pointer is moved
-  /// inside an already-allocated cluster.
+  /// The file's logical size is also extended to `len` bytes if it is
+  /// smaller.
   fn allocate(&self, len: u64) -> impl core::future::Future<Output = Result<()>>;
 
   /// Acquires a shared lock on the file, blocking until the lock can be
@@ -511,11 +505,8 @@ pub trait DynAsyncFileExt: sealed::Sealed {
   /// file within the specified length are guaranteed not to fail because of
   /// lack of disk space.
   ///
-  /// On most platforms the file's logical size is also extended to `len`
-  /// bytes. On Windows, if the file's existing cluster-aligned allocation
-  /// already covers `len`, the logical size is left unchanged to work around
-  /// buffered-I/O quirks observed when the end-of-file pointer is moved
-  /// inside an already-allocated cluster.
+  /// The file's logical size is also extended to `len` bytes if it is
+  /// smaller.
   fn allocate(&self, len: u64) -> BoxFuture<'_, Result<()>>;
 
   /// Acquires a shared lock on the file, blocking until the lock can be

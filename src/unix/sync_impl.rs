@@ -30,8 +30,15 @@ macro_rules! allocate {
       // `F_PREALLOCATE` re-allocate-ENOSPC issue (#15) without falsely
       // skipping sparse files whose logical length exceeds their
       // allocation.
-      if file.metadata()?.blocks().saturating_mul(512) >= len {
-        return Ok(());
+      let metadata = file.metadata()?;
+      if metadata.blocks().saturating_mul(512) >= len {
+        // Blocks may cover `len` while the file is shorter, e.g. after
+        // truncation, so the size still needs to be extended.
+        return if metadata.len() < len {
+          file.set_len(len)
+        } else {
+          Ok(())
+        };
       }
       // See the comment on `flock` in src/unix.rs for why we route
       // through `AsRawFd` + `BorrowedFd::borrow_raw` instead of

@@ -21,8 +21,15 @@ macro_rules! allocate {
       // allocated blocks (not logical EOF) so sparse files still hit
       // fallocate while already-preallocated files skip the macOS
       // `F_PREALLOCATE` re-allocate-ENOSPC path (#15).
-      if file.metadata().await?.blocks().saturating_mul(512) >= len {
-        return Ok(());
+      let metadata = file.metadata().await?;
+      if metadata.blocks().saturating_mul(512) >= len {
+        // Blocks may cover `len` while the file is shorter, e.g. after
+        // truncation, so the size still needs to be extended.
+        return if metadata.len() < len {
+          file.set_len(len).await
+        } else {
+          Ok(())
+        };
       }
       // See the comment on `flock` in src/unix.rs for why we use
       // `BorrowedFd::borrow_raw` rather than `AsFd::as_fd`.
