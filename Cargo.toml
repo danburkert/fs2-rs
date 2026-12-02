@@ -1,7 +1,6 @@
 [package]
 name = "fs4"
-# NB: When modifying, also modify html_root_url in lib.rs
-version = "1.1.0"
+version = "1.1.1"
 rust-version = "1.75.0"
 authors = ["Dan Burkert <dan@danburkert.com>", "Al Liu <scygliu1@gmail.com>"]
 license = "MIT OR Apache-2.0"
@@ -28,7 +27,7 @@ fs-err3-tokio = ["fs-err3", "fs-err3/tokio"]
 rustix = { version = "1", features = ["fs"] }
 
 [target.'cfg(windows)'.dependencies.windows-sys]
-version = "0.61"
+version = "0.101"
 features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO"]
 
 [dependencies]

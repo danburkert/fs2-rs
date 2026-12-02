@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.1.1
+
 ### Fixes
 
 - `allocate` extends the file to `len` again when the existing allocation
